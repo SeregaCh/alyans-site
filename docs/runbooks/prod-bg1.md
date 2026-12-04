@@ -1,12 +1,12 @@
 # Переезд прода alyans-em.ru на prod-bg1
 
-Для автора. Срок — до 2026-12-08. Все шаги делает автор; Claude Code доступа к серверам не имеет.
+Для автора. **Выполнен 2026-12-04** (`log/2026-12-04-pereezd-proda-prod-bg1.md`); срок был — до 2026-12-08. Все шаги делает автор; Claude Code доступа к серверам не имеет.
 
-Сервер prod-bg1 — 45.90.33.71 (Beget, Санкт-Петербург; 6 ядер / 12 ГБ / 150 ГБ). **Ubuntu 26.04.1 LTS, ядро 7.0 — не 24.04; `sudo` здесь — sudo-rs.** Вход: `ssh -i $env:USERPROFILE\.ssh\beget_prod serega@45.90.33.71`, `sudo` с паролем. Прежний прод — prod-ru1, 137.22.148.13 (`docs/runbooks/prod-ru1.md`); он работает до шага 15.
+Сервер prod-bg1 — 45.90.33.71 (Beget, Санкт-Петербург; 6 ядер / 12 ГБ / 150 ГБ). **Ubuntu 26.04.1 LTS, ядро 7.0 — не 24.04; `sudo` здесь — sudo-rs.** Вход: `ssh -i $env:USERPROFILE\.ssh\beget_prod serega@45.90.33.71`, `sudo` с паролем. Ниже «прежняя машина» — та, с которой переезжает прод; 2026-12-04 это был prod-ru1, 137.22.148.13 (`docs/runbooks/prod-ru1.md`), снят в тот же день. Прежняя машина работает до шага 15.
 
-Что получится — та же схема, что на prod-ru1: таймер `alyans-release` раз в 2 минуты смотрит ветку `prod` в GitHub; новый коммит собирается в чистом каталоге на Node 22 из `/opt/node22`, кладётся в `/var/www/alyans/prod/releases/` под своим хешем, ссылка `current` переключается атомарно и проверяется по `https://alyans-em.ru/version.txt`. Nginx раздаёт `/var/www/alyans/prod/current`.
+Что получится — та же схема, что была на prod-ru1: таймер `alyans-release` раз в 2 минуты смотрит ветку `prod` в GitHub; новый коммит собирается в чистом каталоге на Node 22 из `/opt/node22`, кладётся в `/var/www/alyans/prod/releases/` под своим хешем, ссылка `current` переключается атомарно и проверяется по `https://alyans-em.ru/version.txt`. Nginx раздаёт `/var/www/alyans/prod/current`.
 
-**Сертификат переносится, а не выпускается заново до DNS.** Vhost ссылается на нейтральный путь `/etc/ssl/alyans-em.ru/{fullchain,privkey}.pem`. До смены DNS там лежат файлы, перенесённые с prod-ru1 (шаг 9) — сайт на prod-bg1 проверяется по https ещё до DNS. После смены DNS certbot выпускает свой сертификат через webroot (шаг 12), и файлы заменяются симлинками на `/etc/letsencrypt/live/alyans-em.ru/`. Сам vhost при этом не правится; продление идёт через webroot.
+**Сертификат до DNS — временный самоподписанный.** Vhost ссылается на нейтральный путь `/etc/ssl/alyans-em.ru/{fullchain,privkey}.pem`. До смены DNS там лежит самоподписанный сертификат на 7 дней (шаг 9) — только чтобы vhost прошёл `nginx -t`; сайт на prod-bg1 проверяется по https с `curl -k`. Сразу после смены DNS certbot выпускает сертификат Let's Encrypt через webroot (шаг 12), и файлы заменяются симлинками на `/etc/letsencrypt/live/alyans-em.ru/`. Сам vhost при этом не правится; продление идёт через webroot. Между шагами 11 и 12 https у посетителей отдаёт ошибку сертификата — простой принят автором как цена отказа от передачи закрытого ключа через ПК (`DECISIONS.md`, 2026-12-04). Для нулевого простоя есть второй вариант шага 9 — перенос сертификата с прежней машины.
 
 Что уже стоит на машине (от Ревизора Пульта): ufw — входящие 22/80/443; fail2ban; unattended-upgrades; nginx со стоком `00-default-drop`; certbot; Docker. Исходящие проверены: `github.com:22`, `api.telegram.org:443`, `smtp.yandex.ru:465`; `nodejs.org` — проверка шага 1.
 
@@ -21,7 +21,7 @@
 
 **sudo-rs.** В runbook-е — только формы, которые sudo-rs поддерживает по своей документации: `sudo команда`, `sudo -u пользователь команда`, `sudo -v`, `sudo -u пользователь env -i HOME=… PATH=… команда`, `sudo` справа от `|` (`… | sudo tee`, `… | sudo install … /dev/stdin`). Флаг `-H` не используется: sudo-rs принимает его только для совместимости и игнорирует — `HOME` целевого пользователя ставится всегда. `sudo -v` перед конвейерами — чтобы пароль спросили до них, а не посреди конвейера. Все эти формы пробуются в шаге 1.
 
-Единственный плейсхолдер на весь файл — `<хеш>` в шагах 7 и 10: полный хеш коммита в `main`, в котором лежат и `deploy/`, и `deploy/nginx/alyans-em.ru.bg1.conf`; его называет отчёт Claude Code.
+Единственный плейсхолдер на весь файл — `<хеш>` в шагах 7 и 10: полный хеш коммита в `main`, в котором лежат и `deploy/`, и `deploy/nginx/alyans-em.ru.bg1.conf`; его называет отчёт Claude Code. 2026-12-04 это был `4d8903f31827655aab6e49e694b007d4a6420621`.
 
 ---
 
@@ -130,7 +130,7 @@ sudo cat /var/lib/alyans-deploy/.ssh/id_ed25519_alyans-site-ro.pub
 sudo -u alyans-deploy ssh-keygen -lf /var/lib/alyans-deploy/.ssh/id_ed25519_alyans-site-ro.pub
 ```
 
-Открытую половину — в `SeregaCh/alyans-site` → Settings → Deploy keys → Add deploy key. Заголовок: `alyans-site ro (prod-bg1 45.90.33.71)`. Галочку **«Allow write access» не ставить**. Ключ prod-ru1 пока не трогать — он снимается на шаге 15.
+Открытую половину — в `SeregaCh/alyans-site` → Settings → Deploy keys → Add deploy key. Заголовок: `alyans-site ro (prod-bg1 45.90.33.71)`. Галочку **«Allow write access» не ставить**. Ключ прежней машины пока не трогать — он снимается на шаге 15.
 
 **Ожидается:** в Deploy keys новый ключ с пометкой `Read-only`; его отпечаток в GitHub совпадает с выводом `ssh-keygen -lf` — записать.
 
@@ -273,56 +273,37 @@ sudo rm -f /var/lib/alyans-deploy/state/current-sha /var/lib/alyans-deploy/state
 
 ---
 
-## Шаг 9. Перенос сертификата с prod-ru1
+## Шаг 9. Временный самоподписанный сертификат
 
-**Где:** prod-ru1 → ПК автора → prod-bg1.
+**Где:** prod-bg1. Сертификат нужен только затем, чтобы vhost с путями к сертификату прошёл `nginx -t` до DNS; посетители его не увидят как действующий — после шага 11 он сразу заменяется сертификатом Let's Encrypt (шаг 12). Ключ EC P-256, срок 7 дней: шаги 10–12 укладываются в него с запасом.
 
-**Закрытый ключ сертификата `alyans-em.ru` проходит через ПК автора.** Копии живут минуты и удаляются на всех трёх машинах в конце шага; после шага 12 перенесённый ключ на prod-bg1 тоже не остаётся.
-
-**На prod-ru1** (`ssh -i $env:USERPROFILE\.ssh\prod_ru1 serega@137.22.148.13`; здесь обычный sudo):
-```
-sudo install -o serega -g serega -m 600 /etc/letsencrypt/live/alyans-em.ru/fullchain.pem ~/alyans-em.ru-fullchain.pem
-sudo install -o serega -g serega -m 600 /etc/letsencrypt/live/alyans-em.ru/privkey.pem ~/alyans-em.ru-privkey.pem
-ls -l ~/alyans-em.ru-*.pem
-```
-
-**На ПК автора** (PowerShell):
-```
-scp -i $env:USERPROFILE\.ssh\prod_ru1 serega@137.22.148.13:alyans-em.ru-fullchain.pem serega@137.22.148.13:alyans-em.ru-privkey.pem .
-scp -i $env:USERPROFILE\.ssh\beget_prod alyans-em.ru-fullchain.pem alyans-em.ru-privkey.pem serega@45.90.33.71:
-Remove-Item alyans-em.ru-fullchain.pem, alyans-em.ru-privkey.pem
-```
-
-**На prod-bg1:**
 ```
 cd /
 sudo install -d -o root -g root -m 755 /etc/ssl/alyans-em.ru
-sudo install -o root -g root -m 644 ~/alyans-em.ru-fullchain.pem /etc/ssl/alyans-em.ru/fullchain.pem
-sudo install -o root -g root -m 600 ~/alyans-em.ru-privkey.pem /etc/ssl/alyans-em.ru/privkey.pem
-rm ~/alyans-em.ru-fullchain.pem ~/alyans-em.ru-privkey.pem
+sudo openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 7 -subj "/CN=alyans-em.ru" -addext "subjectAltName=DNS:alyans-em.ru,DNS:www.alyans-em.ru" -keyout /etc/ssl/alyans-em.ru/privkey.pem -out /etc/ssl/alyans-em.ru/fullchain.pem
+sudo chmod 600 /etc/ssl/alyans-em.ru/privkey.pem
+sudo chmod 644 /etc/ssl/alyans-em.ru/fullchain.pem
 sudo ls -l /etc/ssl/alyans-em.ru
 sudo openssl x509 -in /etc/ssl/alyans-em.ru/fullchain.pem -noout -subject -enddate
-sudo openssl x509 -in /etc/ssl/alyans-em.ru/fullchain.pem -noout -pubkey | openssl sha256
-sudo openssl pkey -in /etc/ssl/alyans-em.ru/privkey.pem -pubout | openssl sha256
-```
-
-**На prod-ru1** — убрать копии:
-```
-rm ~/alyans-em.ru-fullchain.pem ~/alyans-em.ru-privkey.pem
-ls ~/alyans-em.ru-*.pem 2>/dev/null || echo "копий нет"
+sudo openssl x509 -in /etc/ssl/alyans-em.ru/fullchain.pem -noout -ext subjectAltName | grep -xF '    DNS:alyans-em.ru, DNS:www.alyans-em.ru'
 ```
 
 **Ожидается:**
 - в `/etc/ssl/alyans-em.ru`: `fullchain.pem` — `-rw-r--r-- root root`, `privkey.pem` — `-rw------- root root`;
-- `subject` — `CN = alyans-em.ru`; `notAfter` — `Feb  8 … 2027 GMT`;
-- две строки `openssl sha256` совпадают — закрытый ключ от этого сертификата. Сравнивается открытый ключ целиком, а не модуль: certbot по умолчанию выпускает ключ ECDSA, а у ECDSA модуля нет (`-modulus` работает только для RSA);
-- на ПК `Remove-Item` без ошибок; на prod-ru1 — `копий нет`; на prod-bg1 в `~` копий нет.
+- `subject` — `CN = alyans-em.ru`; `notAfter` — через 7 дней;
+- `grep` печатает строку SAN ровно в таком виде — имена не искажены (опечатка в `-addext` даст другой SAN или пустой вывод).
 
 **Откат:**
 ```
 sudo rm -r /etc/ssl/alyans-em.ru
 ```
-и удалить копии в `~` на prod-ru1, prod-bg1 и на ПК, если остались.
+
+**Второй вариант — перенос действующего сертификата с прежней машины, для нулевого простоя https.** Закрытый ключ при этом проходит через ПК автора — поэтому 2026-12-04 вариант не выбран (`DECISIONS.md`). Кратко: на прежней машине `sudo install -o serega -g serega -m 600` файлов `fullchain.pem` и `privkey.pem` из `/etc/letsencrypt/live/alyans-em.ru/` в `~`; на ПК — `scp` с прежней машины, `scp` на prod-bg1, `Remove-Item`; на prod-bg1 — `sudo install -o root -g root` в `/etc/ssl/alyans-em.ru/` (`fullchain.pem` — `-m 644`, `privkey.pem` — `-m 600`), сверка ключа с сертификатом по открытому ключу:
+```
+sudo openssl x509 -in /etc/ssl/alyans-em.ru/fullchain.pem -noout -pubkey | openssl sha256
+sudo openssl pkey -in /etc/ssl/alyans-em.ru/privkey.pem -pubout | openssl sha256
+```
+— две строки совпадают (сравнивается открытый ключ целиком: у ECDSA нет модуля); копии в `~` удаляются на всех трёх машинах. С этим вариантом в шагах 10 и 12 `curl -k` не нужен, а по SNI до шага 12 отдаётся перенесённый сертификат.
 
 ---
 
@@ -346,16 +327,16 @@ sudo nginx -t && sudo systemctl reload nginx
 sleep 2
 ```
 
-Проверки — до DNS, по `--resolve` на `127.0.0.1`:
+Проверки — до DNS, по `--resolve` на `127.0.0.1`. Пока сертификат самоподписанный (шаг 9), https проверяется с `curl -k`: проверяется ответ сайта, не доверие к сертификату.
 ```
-curl -fsS --resolve alyans-em.ru:443:127.0.0.1 https://alyans-em.ru/version.txt
+curl -kfsS --resolve alyans-em.ru:443:127.0.0.1 https://alyans-em.ru/version.txt
 sudo cat /var/lib/alyans-deploy/state/current-sha
-curl -sS -o /dev/null -w '%{http_code}\n' --resolve alyans-em.ru:443:127.0.0.1 https://alyans-em.ru/
-curl -sS -o /dev/null -w '%{http_code} %{redirect_url}\n' --resolve www.alyans-em.ru:443:127.0.0.1 https://www.alyans-em.ru/
+curl -ksS -o /dev/null -w '%{http_code}\n' --resolve alyans-em.ru:443:127.0.0.1 https://alyans-em.ru/
+curl -ksS -o /dev/null -w '%{http_code} %{redirect_url}\n' --resolve www.alyans-em.ru:443:127.0.0.1 https://www.alyans-em.ru/
 curl -sS -o /dev/null -w '%{http_code} %{redirect_url}\n' --resolve alyans-em.ru:80:127.0.0.1 http://alyans-em.ru/
 curl -sS -o /dev/null -w '%{http_code} %{redirect_url}\n' --resolve www.alyans-em.ru:80:127.0.0.1 http://www.alyans-em.ru/
-curl -sS -o /dev/null -w '%{http_code}\n' --resolve alyans-em.ru:443:127.0.0.1 https://alyans-em.ru/net-takoy-stranitsy/
-curl -fsS --resolve alyans-em.ru:443:127.0.0.1 https://alyans-em.ru/robots.txt
+curl -ksS -o /dev/null -w '%{http_code}\n' --resolve alyans-em.ru:443:127.0.0.1 https://alyans-em.ru/net-takoy-stranitsy/
+curl -kfsS --resolve alyans-em.ru:443:127.0.0.1 https://alyans-em.ru/robots.txt
 openssl s_client -connect 127.0.0.1:443 -servername alyans-em.ru </dev/null 2>/dev/null | openssl x509 -noout -subject -enddate
 ```
 и сверка соседей (шаг 1).
@@ -368,7 +349,7 @@ openssl s_client -connect 127.0.0.1:443 -servername alyans-em.ru </dev/null 2>/d
 - `http://alyans-em.ru/` и `http://www.alyans-em.ru/` — `301 https://alyans-em.ru/`;
 - несуществующий путь — `404`;
 - в `robots.txt` есть строка `Allow: /`;
-- сертификат по SNI — `CN = alyans-em.ru`, `notAfter` — `Feb  8 … 2027 GMT`;
+- сертификат по SNI — `CN = alyans-em.ru`, `notAfter` — тот же, что у самоподписанного в шаге 9;
 - соседи — как в эталоне шага 1.
 
 **Откат:**
@@ -385,12 +366,12 @@ sleep 2
 
 **Где:** Яндекс 360 — кабинет организации → Домены → `alyans-em.ru` → Управлять DNS-записями. Делает автор.
 
-- **Изменить** существующую A-запись `@`: `137.22.148.13` → `45.90.33.71`.
-- **Изменить** существующую A-запись `www`: `137.22.148.13` → `45.90.33.71`.
+- **Изменить** существующую A-запись `@`: адрес прежней машины → `45.90.33.71` (2026-12-04 — с `137.22.148.13`).
+- **Изменить** существующую A-запись `www`: так же.
 - **Вторые A-записи не добавлять** — две записи будут раздаваться по очереди.
 - MX, TXT, CNAME `mail`, A `dev` — не трогать.
 
-Простоя https нет: пока кэши расходятся, обе машины отдают сайт с действующим сертификатом, а таймер на prod-ru1 продолжает выкладывать `prod`.
+**Шаг 12 — сразу за DNS, без паузы.** До него prod-bg1 отдаёт по https самоподписанный сертификат: у посетителей, которых DNS уже привёл на prod-bg1, — ошибка сертификата. Простой длится, пока не выпущен сертификат Let's Encrypt; пока кэши расходятся, часть посетителей ещё попадает на прежнюю машину, и её таймер продолжает выкладывать `prod`. (Со вторым вариантом шага 9 простоя https нет.)
 
 Проверка на prod-bg1:
 ```
@@ -398,15 +379,15 @@ getent hosts alyans-em.ru
 getent hosts www.alyans-em.ru
 ```
 
-**Ожидается:** оба — `45.90.33.71`. Если отдаёт старый адрес — подождать TTL, повторить. Затем — **проверка почты: письмо на адрес домена и ответ с него**; без неё шаг не закрыт.
+**Ожидается:** оба — `45.90.33.71`. Если отдаёт старый адрес — подождать TTL, повторить, затем сразу шаг 12. **Проверка почты — письмо на адрес домена и ответ с него** — после шага 12; без неё шаг 11 не закрыт.
 
-**Откат:** вернуть A-записи `@` и `www` на `137.22.148.13` — prod-ru1 работает до шага 15.
+**Откат:** вернуть A-записи `@` и `www` на адрес прежней машины — она работает до шага 15. **Если certbot в шаге 12 отказал — откат DNS немедленно:** prod-bg1 без сертификата Let's Encrypt держит посетителей на ошибке сертификата.
 
 ---
 
 ## Шаг 12. Новый сертификат на prod-bg1
 
-**Где:** prod-bg1. Только после шага 11: Let's Encrypt проверяет домен по http, запрос должен прийти на prod-bg1.
+**Где:** prod-bg1. Сразу после шага 11, без паузы: Let's Encrypt проверяет домен по http, запрос должен прийти на prod-bg1.
 
 Выпуск:
 ```
@@ -416,12 +397,12 @@ sudo ls -l /etc/letsencrypt/live/alyans-em.ru/
 sudo openssl x509 -in /etc/letsencrypt/live/alyans-em.ru/fullchain.pem -noout -subject -enddate
 sudo grep -E '^(authenticator|webroot_path|renew_hook)' /etc/letsencrypt/renewal/alyans-em.ru.conf
 ```
-**Ожидается:** certbot — `Successfully received certificate`; в `live/alyans-em.ru/` — `fullchain.pem` и `privkey.pem`; `subject` — `CN = alyans-em.ru`, `notAfter` — примерно через 90 дней; в `renewal/alyans-em.ru.conf` — `authenticator = webroot`, `webroot_path = /var/www/letsencrypt`, `renew_hook = systemctl reload nginx`. Иначе — стоп: перенесённый сертификат продолжает работать, vhost не тронут.
+**Ожидается:** certbot — `Successfully received certificate`; в `live/alyans-em.ru/` — `fullchain.pem` и `privkey.pem`; `subject` — `CN = alyans-em.ru`, `notAfter` — примерно через 90 дней; в `renewal/alyans-em.ru.conf` — `authenticator = webroot`, `webroot_path = /var/www/letsencrypt`, `renew_hook = systemctl reload nginx`. Иначе — стоп и **немедленный откат DNS** (шаг 11): на prod-bg1 по-прежнему самоподписанный, vhost не тронут.
 
-Замена перенесённых файлов симлинками — сначала копия перенесённых в `/root` на время шага:
+Замена самоподписанных файлов симлинками — сначала их копия в `/root` на время шага (со вторым вариантом шага 9 в копии — перенесённые файлы):
 ```
-sudo install -d -o root -g root -m 700 /root/alyans-em.ru.transferred
-sudo cp -p /etc/ssl/alyans-em.ru/fullchain.pem /etc/ssl/alyans-em.ru/privkey.pem /root/alyans-em.ru.transferred/
+sudo install -d -o root -g root -m 700 /root/alyans-em.ru.selfsigned
+sudo cp -p /etc/ssl/alyans-em.ru/fullchain.pem /etc/ssl/alyans-em.ru/privkey.pem /root/alyans-em.ru.selfsigned/
 sudo ln -sfn /etc/letsencrypt/live/alyans-em.ru/fullchain.pem /etc/ssl/alyans-em.ru/fullchain.pem
 sudo ln -sfn /etc/letsencrypt/live/alyans-em.ru/privkey.pem /etc/ssl/alyans-em.ru/privkey.pem
 sudo ls -l /etc/ssl/alyans-em.ru
@@ -431,7 +412,7 @@ sleep 2
 
 Проверки:
 ```
-openssl s_client -connect 127.0.0.1:443 -servername alyans-em.ru </dev/null 2>/dev/null | openssl x509 -noout -subject -enddate
+openssl s_client -connect 127.0.0.1:443 -servername alyans-em.ru </dev/null 2>/dev/null | openssl x509 -noout -issuer -subject -enddate
 curl -fsS https://alyans-em.ru/version.txt
 sudo cat /var/lib/alyans-deploy/state/current-sha
 curl -sS -o /dev/null -w '%{http_code} %{redirect_url}\n' https://www.alyans-em.ru/
@@ -444,28 +425,28 @@ systemctl list-timers --all | grep -i certbot
 **Ожидается:**
 - в `/etc/ssl/alyans-em.ru` — два симлинка (`lrwxrwxrwx … -> /etc/letsencrypt/live/alyans-em.ru/…`), обычных файлов нет;
 - `nginx -t` — `test is successful`;
-- сертификат по SNI — новый: `notAfter` тот же, что у `live/` выше, не `Feb  8 2027`;
+- сертификат по SNI — новый: `issuer` — `O = Let's Encrypt` (2026-12-04 — `CN = YE1`), `notAfter` тот же, что у `live/` выше;
 - `version.txt` (уже по DNS) равен `current-sha`; `www` по https — `301 https://alyans-em.ru/`; `http` — `301 https://alyans-em.ru/`;
 - `renew --dry-run` — успех для всех сертификатов машины;
 - таймер `certbot.timer` в списке;
 - соседи — как в эталоне шага 1.
 
-Если всё сошлось — копии перенесённого ключа удаляются:
+Если всё сошлось — копия самоподписанного удаляется:
 ```
-sudo rm -r /root/alyans-em.ru.transferred
+sudo rm -r /root/alyans-em.ru.selfsigned
 sudo ls -la /root | grep alyans-em.ru || echo "копий нет"
 ```
-**Ожидается:** `копий нет`. Перенесённого закрытого ключа на prod-bg1 больше нет: в `/etc/ssl/alyans-em.ru` — только симлинки.
+**Ожидается:** `копий нет`. В `/etc/ssl/alyans-em.ru` — только симлинки.
 
-**Откат** (до удаления копий). Сначала убираются симлинки: `cp` поверх симлинка писал бы в файл certbot, на который тот указывает.
+**Откат** (до удаления копии). Сначала убираются симлинки: `cp` поверх симлинка писал бы в файл certbot, на который тот указывает.
 ```
 sudo rm /etc/ssl/alyans-em.ru/fullchain.pem /etc/ssl/alyans-em.ru/privkey.pem
-sudo cp -p /root/alyans-em.ru.transferred/fullchain.pem /root/alyans-em.ru.transferred/privkey.pem /etc/ssl/alyans-em.ru/
+sudo cp -p /root/alyans-em.ru.selfsigned/fullchain.pem /root/alyans-em.ru.selfsigned/privkey.pem /etc/ssl/alyans-em.ru/
 sudo ls -l /etc/ssl/alyans-em.ru
 sudo nginx -t && sudo systemctl reload nginx
 sleep 2
 ```
-и сверка соседей. Выпущенный сертификат — `sudo certbot delete --cert-name alyans-em.ru`. Перенесённый сертификат действует до 2027-02-08.
+и сверка соседей. Выпущенный сертификат — `sudo certbot delete --cert-name alyans-em.ru`. Вернётся самоподписанный — посетителям снова ошибка сертификата, поэтому вместе с этим откатом — откат DNS (шаг 11), пока прежняя машина работает.
 
 ---
 
@@ -484,7 +465,7 @@ sudo journalctl -u alyans-release -n 20 --no-pager
 
 **Ожидается:** таймер `alyans-release.timer` в списке, следующий запуск в пределах 2 минут; в журнале — `alyans-release: prod не изменился (…) — выход`, в скобках хеш prod из шага 5.
 
-С этого шага `prod` выкладывают обе машины — и prod-ru1, и prod-bg1; DNS смотрит на prod-bg1. Так до шага 15.
+С этого шага `prod` выкладывают обе машины — прежняя и prod-bg1; DNS смотрит на prod-bg1. Так до шага 15.
 
 **Откат:** `sudo systemctl disable --now alyans-release.timer`.
 
@@ -508,24 +489,26 @@ getent hosts alyans-em.ru
 
 ---
 
-## Шаг 15. Снятие prod-ru1
+## Шаг 15. Снятие прежней машины
 
-**Только после шага 14.** На prod-ru1 нет ничего нужного: данных у сайта нет, всё в репозитории.
+**Только после шага 14.** На прежней машине нет ничего нужного: данных у сайта нет, всё в репозитории.
 
-**На prod-ru1** (`ssh -i $env:USERPROFILE\.ssh\prod_ru1 serega@137.22.148.13`; обычный sudo):
+**На прежней машине** (обычный sudo):
 ```
 sudo systemctl disable --now alyans-release.timer
 sudo systemctl list-timers --all | grep alyans || echo "таймеров alyans нет"
 ```
 **Ожидается:** `таймеров alyans нет`.
 
-**GitHub:** `SeregaCh/alyans-site` → Settings → Deploy keys — удалить `alyans-site ro (prod-ru1 137.22.148.13)`. **Ожидается:** в списке остался ключ `alyans-site ro (prod-bg1 45.90.33.71)`.
+**Если машину отключают — остановка таймера необязательна, достаточно удалить deploy key:** без ключа таймер не может забрать `prod` из GitHub и ничего не выкладывает, а DNS на неё уже не смотрит.
 
-**AdminVPS:** машину prod-ru1 автор отключает в панели.
+**GitHub:** `SeregaCh/alyans-site` → Settings → Deploy keys — удалить ключ прежней машины. **Ожидается:** в списке остался ключ `alyans-site ro (prod-bg1 45.90.33.71)`.
 
-С этого шага `docs/runbooks/prod-ru1.md` — исторический, действующий — этот.
+**Хостер прежней машины:** автор отключает её в панели.
 
-**Откат:** до отключения машины — `sudo systemctl enable --now alyans-release.timer` на prod-ru1 и ключ prod-ru1 добавить в Deploy keys заново; после отключения — не требуется: прод на prod-bg1.
+2026-12-04 прежней машиной был prod-ru1: таймер на нём не останавливали, ключ `alyans-site ro (prod-ru1 137.22.148.13)` удалён из GitHub, отключение запрошено в AdminVPS; `docs/runbooks/prod-ru1.md` с этого дня — исторический.
+
+**Откат:** до отключения машины — `sudo systemctl enable --now alyans-release.timer` на ней и её ключ добавить в Deploy keys заново; после отключения — не требуется: прод на prod-bg1.
 
 ---
 

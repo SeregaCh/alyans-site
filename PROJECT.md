@@ -14,7 +14,7 @@
 - Архив: `SeregaCh/alyans-site-archive` — приватный, полная история до переноса. Из него не работают и не выкладывают.
 - Доступ с каждой машины — отдельным deploy-ключом узкого scope (ключи других репозиториев не переиспользуются).
 - Машина разработки: ключ `~/.ssh/id_ed25519_alyans-site-v2`, закреплён в `core.sshCommand` рабочей копии (`ssh -i ~/.ssh/id_ed25519_alyans-site-v2 -o IdentitiesOnly=yes`).
-- Прод prod-ru1: ключ `id_ed25519_alyans-site-ro` пользователя `alyans-deploy` — только чтение (`SHA256:83RArODYOBcREzReA4cO0JseG6gyxUgzUBhGWWbTOyw`).
+- Прод prod-bg1: ключ `id_ed25519_alyans-site-ro` пользователя `alyans-deploy` — только чтение (`SHA256:5O6+XzMpGtVFWpZpQuaFq00Lv82wM3IwkstZ0vjRb10`). Ключ снятого prod-ru1 удалён из GitHub 2026-12-04.
 
 ## Машина разработки
 
@@ -23,34 +23,34 @@
 - Зона: сборка, проверка на `127.0.0.1:4321`, коммит и push в GitHub, выкладка staging командой `deploy:staging`. Наружу ничего не публикуется — ни домена, ни vhost, ни порта.
 - Здесь же живёт staging `dev.alyans-em.ru` (см. «Окружения»): каталог `/var/www/alyans-staging`, vhost и сертификат ставит автор.
 - Каталоги Пульта закрыты и к проекту отношения не имеют.
-- Доступа к проду (prod-ru1, 137.22.148.13) отсюда нет: выкладка — рукой автора.
+- Доступа к проду (prod-bg1, 45.90.33.71) отсюда нет: выкладка — рукой автора.
 
 ## Стек
 
-- Генератор: **Astro** 5.18.2. Машина разработки: Node 22.23.4, npm 10.9.9; прод: Node 22.23.4 только для службы выкладки в `/opt/node22`, системного Node нет. Клиентского JS по умолчанию нет; исключение — мобильное меню (около 15 строк).
+- Генератор: **Astro** 5.18.2. Машина разработки: Node 22.23.4, npm 10.9.9; прод: Node 22.23.5 только для службы выкладки в `/opt/node22`, системного Node нет. Клиентского JS по умолчанию нет; исключение — мобильное меню (около 15 строк).
 - Базы данных нет. Бэкенда нет. Форм нет.
 - Контент — коллекции Astro со схемой: направления, объекты, допуски, документы, реквизиты. Схема валидирует значения при сборке.
 - Дизайн — по `DESIGN.md` (ведёт Claude Design).
 - Отвергнуты: Eleventy (слабее проверка контента), Hugo (требует установки рантайма в систему, конвенции по TypeScript неприменимы).
 
-## Прод (prod-ru1, 137.22.148.13)
+## Прод (prod-bg1, 45.90.33.71)
 
-**Прод восстановлен 2026-11-10 на prod-ru1** по `docs/runbooks/prod-ru1.md` (`log/2026-11-10-vosstanovlenie-proda-prod-ru1.md`). Текущий `prod` — `8e142bb`; сертификат `alyans-em.ru` + `www.alyans-em.ru` до 2027-02-08. Прежний сервер 45.90.32.35 уничтожен 2026-11-02 вместе с облаком Beget; восстановление = прогон runbook-а из GitHub (см. `DECISIONS.md`). Runbook-и `prod-ustanovka.md` и `prod-node22-i-uborka.md` — исторические, для 45.90.32.35.
+**Прод переехал 2026-12-04 на prod-bg1** по `docs/runbooks/prod-bg1.md` (`log/2026-12-04-pereezd-proda-prod-bg1.md`). Текущий `prod` — `421bb58`; сертификат Let's Encrypt `alyans-em.ru` + `www.alyans-em.ru` до 2027-03-04. prod-ru1 (137.22.148.13, AdminVPS) снят 2026-12-04, его runbook `prod-ru1.md` — исторический; до него прод был на 45.90.32.35, уничтоженном 2026-11-02 (`prod-ustanovka.md`, `prod-node22-i-uborka.md` — исторические). Восстановление = прогон runbook-а из GitHub (см. `DECISIONS.md`).
 
-Ходит на prod-ru1 **только автор**; у Claude Code доступа нет. Всё ниже — справка и правила для автора, делающего выкладку.
+Ходит на prod-bg1 **только автор**; у Claude Code доступа нет. Всё ниже — справка и правила для автора, делающего выкладку.
 
 ### Сервер
 
-- prod-ru1: AdminVPS, Москва, IP 137.22.148.13. Ubuntu 24.04, 2 vCPU, 4 ГБ памяти, 60 ГБ диска; часы Etc/UTC.
-- Вход автора: `ssh -i $env:USERPROFILE\.ssh\prod_ru1 serega@137.22.148.13`, затем `sudo`.
-- ufw — входящие 22/80/443; fail2ban; автообновления. Уже стоят nginx, certbot, Docker.
+- prod-bg1: Beget, Санкт-Петербург, IP 45.90.33.71. **Ubuntu 26.04.1 LTS; `sudo` — sudo-rs** (формы `sudo` — по шапке runbook-а; `-H` не используется). 6 ядер, 12 ГБ памяти, 150 ГБ диска.
+- Вход автора: `ssh -i $env:USERPROFILE\.ssh\beget_prod serega@45.90.33.71`, затем `sudo` с паролем.
+- ufw — входящие 22/80/443; fail2ban; unattended-upgrades. Уже стоят nginx, certbot, Docker.
 - Каталог проекта: `/var/www/alyans/prod` (релизы production, см. «Окружения»). Системного Node нет — только `/opt/node22` для службы выкладки.
 
 ### Соседи по машине
 
-- **Сайт `watch.serega-hub.ru`** (nginx) и **контейнер Gatus `pult-observer`** на `127.0.0.1:8080` — не трогать. В `/opt` — скрипты хостера `disk.sh`, `scan.sh`, не наши.
-- **Эталон соседей** (шаг 1 runbook-а, 2026-11-10) — сверка после любого `reload` nginx: `watch.serega-hub.ru` → `401`; `127.0.0.1:8080` → `200`; неизвестный Host на 80 — `curl: (52) Empty reply from server`; неизвестный SNI на 443 — `curl: (35) … unrecognized name`.
-- Журнал выкладки — `sudo journalctl -u alyans-release`: под `serega` без `sudo` он пуст. `systemd-resolved` нет — `resolvectl` не работает, `getent` обходится без сброса кэша.
+- **Сайт `watch.serega-hub.ru`** (nginx) и **контейнер Gatus `pult-observer`** на `127.0.0.1:8080` — не трогать. Позже на машину приедет прод Notafil: наши vhost и пользователь — только свои, без `default_server`.
+- **Эталон соседей** (шаг 1 runbook-а, 2026-12-04) — сверка после любого `reload` nginx: `watch.serega-hub.ru` → `401`; `127.0.0.1:8080` → `200`; неизвестный Host на 80 — `curl: (52) Empty reply from server`; неизвестный SNI на 443 — `curl: (35) …`. Nginx слушает и `[::]`.
+- Журнал выкладки — `sudo journalctl -u alyans-release`: без `sudo` он пуст.
 - Общие ресурсы: nginx, certbot, порты 80 и 443, пользователь www-data. Правки nginx — только своим файлом в `sites-available`; чужие vhost не читаются на правку и не изменяются. Сначала `nginx -t`, затем `reload`, никогда `restart`.
 - **Группа `docker` на этой машине равна root.** `alyans-deploy` не входит ни в `docker`, ни в `sudo`, ни в `adm`.
 - **`default_server` держит сток `00-default-drop`:** неизвестный Host — `444`, неизвестный SNI — отказ рукопожатия. Порядок развёртывания домена: vhost с явным `server_name` → A-запись → certbot.
@@ -59,13 +59,13 @@
 
 ### Окружения
 
-- **production** — https://alyans-em.ru. Выпуск — слияние PR main → prod в GitHub (ruleset: только PR, проверка `build`). На сервере таймер `alyans-release` (раз в 2 минуты) от пользователя `alyans-deploy` собирает новый `prod` в `/var/www/alyans/prod/releases/<sha>` и переключает симлинк `/var/www/alyans/prod/current`; nginx раздаёт `current`. Выпущенный хеш — `https://alyans-em.ru/version.txt`. Хранятся 5 последних релизов; откат — `rollback.sh`. Сборка — на Node 22.23.4 из `/opt/node22`, только для службы выкладки (`PATH` в юните); системного Node нет. Установка и откат — `docs/runbooks/prod-ru1.md`. Секретов нет. `www.alyans-em.ru` в сертификате, отдаёт 301 на основной домен с сохранением пути — не второй сайт.
+- **production** — https://alyans-em.ru. Выпуск — слияние PR main → prod в GitHub (ruleset: только PR, проверка `build`). На сервере таймер `alyans-release` (раз в 2 минуты) от пользователя `alyans-deploy` собирает новый `prod` в `/var/www/alyans/prod/releases/<sha>` и переключает симлинк `/var/www/alyans/prod/current`; nginx раздаёт `current`. Выпущенный хеш — `https://alyans-em.ru/version.txt`. Хранятся 5 последних релизов; откат — `rollback.sh`. Сборка — на Node 22.23.5 из `/opt/node22`, только для службы выкладки (`PATH` в юните); системного Node нет. Установка и откат — `docs/runbooks/prod-bg1.md`. Секретов нет. `www.alyans-em.ru` в сертификате, отдаёт 301 на основной домен с сохранением пути — не второй сайт.
 - **staging** — https://dev.alyans-em.ru на **сервере Пульта 212.108.82.87**, не здесь: каталог `/var/www/alyans-staging` (`alyans:alyans`, 755), выкладка — `npm run deploy:staging` исполнителем. Закрыт от индексации заголовком `X-Robots-Tag` и `robots.txt`. Vhost из репозитория (`deploy/nginx/dev.alyans-em.ru.conf`), сертификат certbot на сервере Пульта; A-запись `dev` → `212.108.82.87`.
 - Оба — статика через nginx, своим vhost и своим сертификатом Let's Encrypt, на разных машинах.
 
 ### Веб и деплой
 
-- Nginx 1.24 (Ubuntu), certbot 2.9.0 из apt с плагином nginx, автообновление таймером `certbot.timer`.
+- Прод: nginx и certbot из пакетов Ubuntu 26.04. Сертификат `alyans-em.ru` выпущен `certbot certonly --webroot` и продлевается так же — webroot `/var/www/letsencrypt`, deploy-hook `systemctl reload nginx`, таймер `certbot.timer`; vhost читает его через симлинки `/etc/ssl/alyans-em.ru/` → `/etc/letsencrypt/live/alyans-em.ru/`.
 - Staging: на сервере Пульта `npm ci` → `deploy:staging` (сборка с `SITE_ENV=staging` и `rsync -rlpt --delete` в `/var/www/alyans-staging/` под `alyans`). Рестарта процессов нет — обновляются файлы. Production — см. «Окружения».
 - Команды окружений (в `package.json`): `build:staging` собирает с `SITE_ENV=staging` (индексация закрыта, домен `dev.alyans-em.ru`); `build:production` — с `SITE_ENV=production` (домен `alyans-em.ru`, `robots.txt` открыт); `deploy:staging` собирает staging-сборку и синхронизирует `dist/` в `/var/www/alyans-staging/`.
 - **Деплой на dev — только командой `deploy:staging`.** Вручную `rsync` не запускается: команда уже включает нужную сборку и правильный `SITE_ENV`, ручной вызов рискует раздать staging-сборку с production-конфигурацией или наоборот.

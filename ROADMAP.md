@@ -4,7 +4,7 @@
 
 **Легенда:** ✅ готово · 🚧 в работе · ⬜ запланировано · 🚫 заблокировано (с причиной) · ⏸ отложено
 
-**Сейчас:** прод живой на prod-ru1 (137.22.148.13), выпускается слиянием PR main → prod; staging `dev.alyans-em.ru` — на сервере Пульта. Работ по плану нет.
+**Сейчас:** прод живой на prod-bg1 (45.90.33.71), выпускается слиянием PR main → prod; staging `dev.alyans-em.ru` — на сервере Пульта. Работ по плану нет.
 
 ---
 
@@ -84,6 +84,7 @@
 - Закрыт 2026-10-28: переезд staging (`dev.alyans-em.ru`) на сервер Пульта, старый staging и `alyans-dev` на 45.90.32.35 сняты, `default_server` там держит сток `00-default-drop` — `log/2026-10-28-pereezd-staging.md`.
 - Закрыт 2026-10-28: ключ «alyans server write» — это `id_ed25519_alyans-write` с 45.90.32.35, был на старом репозитории, ставшем архивом `alyans-site-archive`; с архива ключи сняты, файл на сервере удаляется шагом В `docs/runbooks/prod-node22-i-uborka.md`. Прод читает `alyans-site` отдельным ключом только для чтения.
 - Закрыто 2026-11-10: восстановление прода на prod-ru1 после потери 45.90.32.35 (2026-11-02) — `docs/runbooks/prod-ru1.md`, `log/2026-11-10-vosstanovlenie-proda-prod-ru1.md`.
+- Закрыт 2026-12-04: переезд прода на prod-bg1, prod-ru1 снят (AdminVPS отключался до 2026-12-08) — `docs/runbooks/prod-bg1.md`, `log/2026-12-04-pereezd-proda-prod-bg1.md`.
 - Оплачен GitHub Pro → вернуть alyans-site в приватные.
 
 ---
